@@ -1,49 +1,143 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KNN Classifier</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f2f4f8; display: flex;
-           justify-content: center; padding: 40px 16px; }
-    .card { background: #fff; padding: 28px; border-radius: 12px; width: 100%;
-            max-width: 380px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
-    h1 { font-size: 22px; margin-top: 0; }
-    label { display: block; margin: 14px 0 6px; font-weight: bold; }
-    input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px;
-            box-sizing: border-box; }
-    button { margin-top: 20px; width: 100%; padding: 12px; background: #2563eb;
-             color: #fff; border: 0; border-radius: 6px; font-size: 16px; cursor: pointer; }
-    .result { margin-top: 20px; padding: 14px; background: #e8f5e9; border-radius: 6px; }
-    .error { margin-top: 20px; padding: 14px; background: #fdecea; color: #b71c1c;
-             border-radius: 6px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placement predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f6;--ink:#172033;--mute:#5b667a;--line:#d5dbe6;--blue:#3a47d5;--coral:#d9482b;--panel:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 56px}
+h1{font:800 clamp(30px,5vw,48px)/1.08 "Bricolage Grotesque",sans-serif;margin:0 0 10px;letter-spacing:-.02em}
+.lead{color:var(--mute);max-width:56ch;margin:0 0 32px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.field{margin-bottom:22px}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+label{font-weight:500}
+input[type=number]{width:96px;font:800 24px "Bricolage Grotesque",sans-serif;color:var(--ink);text-align:right;border:0;border-bottom:2px solid var(--line);background:none;padding:2px 0}
+input[type=number]:focus{outline:none;border-color:var(--blue)}
+input[type=range]{width:100%;accent-color:var(--blue);margin-top:8px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:600 16px "IBM Plex Sans",sans-serif;cursor:pointer}
+button:hover{background:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#result{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+#result[hidden]{display:none}
+.verdict{font:800 28px/1.15 "Bricolage Grotesque",sans-serif;margin:0 0 8px}
+.v1{color:var(--blue)}.v0{color:var(--coral)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .6s}
+.small{color:var(--mute);font-size:14px;margin:0}
+.err{color:var(--coral);margin:14px 0 0;font-weight:500}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;color:var(--mute);font-size:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
+h2{font:600 18px "Bricolage Grotesque",sans-serif;margin:0 0 4px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>KNN Classifier</h1>
-    <form method="post" action="{{ url_for('predict') }}">
-      {% for name in features %}
-        <label for="{{ name }}">{{ name|upper }}</label>
-        <input type="number" step="any" id="{{ name }}" name="{{ name }}"
-               value="{{ submitted[name] if submitted else '' }}" required>
-      {% endfor %}
-      <button type="submit">Predict</button>
-    </form>
+<main>
+<h1>Will this student be placed?</h1>
+<p class="lead">Enter a CGPA and an IQ score. The model finds the closest students from its training data and goes with the majority.</p>
+<div class="grid">
+  <form class="panel" id="form" novalidate>
+    <div class="field">
+      <div class="row"><label for="cgpa">CGPA</label><input type="number" id="cgpa" step="0.1" required></div>
+      <input type="range" id="cgpa_r" step="0.1" aria-label="CGPA slider">
+    </div>
+    <div class="field">
+      <div class="row"><label for="iq">IQ</label><input type="number" id="iq" step="1" required></div>
+      <input type="range" id="iq_r" step="1" aria-label="IQ slider">
+    </div>
+    <button type="submit">Predict placement</button>
+    <p class="err" id="err" role="alert" hidden></p>
+    <div id="result" aria-live="polite" hidden>
+      <p class="verdict" id="verdict"></p>
+      <p class="small" id="votes"></p>
+      <div class="bar"><i id="fill"></i></div>
+      <p class="small" id="conf"></p>
+    </div>
+  </form>
+  <section class="panel">
+    <h2>Where this student sits</h2>
+    <p class="small">Each dot is a past student. The ring moves as you change the values.</p>
+    <svg id="plot" viewBox="0 0 560 420" role="img" aria-label="Scatter plot of CGPA against IQ for training students"></svg>
+    <div class="legend" id="legend"></div>
+  </section>
+</div>
+</main>
+<script id="cfg" type="application/json">{{ cfg|tojson }}</script>
+<script>
+const C = JSON.parse(document.getElementById("cfg").textContent);
+const $ = id => document.getElementById(id);
+const W = 560, H = 420, m = {l: 50, r: 14, t: 14, b: 44};
+const [xl, xh] = C.cgpa, [yl, yh] = C.iq;
+const sx = v => m.l + (v - xl) / (xh - xl) * (W - m.l - m.r);
+const sy = v => H - m.b - (v - yl) / (yh - yl) * (H - m.t - m.b);
+const col = c => c === 1 ? "var(--blue)" : "var(--coral)";
+let nb = [];
 
-    {% if error %}
-      <div class="error">{{ error }}</div>
-    {% endif %}
+$("legend").innerHTML = ["1", "0"].map(k =>
+  `<span style="--c:${col(+k)}">${C.labels[k]}</span>`).join("");
 
-    {% if prediction is defined %}
-      <div class="result">
-        <strong>Predicted class:</strong> {{ prediction }}
-        {% if confidence is not none %}
-          <br><strong>Confidence:</strong> {{ "%.1f"|format(confidence) }}%
-        {% endif %}
-      </div>
-    {% endif %}
-  </div>
+// Link number boxes and sliders, start at the middle of the data.
+[["cgpa", C.cgpa], ["iq", C.iq]].forEach(([id, [lo, hi]]) => {
+  const n = $(id), r = $(id + "_r");
+  n.min = r.min = lo; n.max = r.max = hi;
+  n.value = r.value = id === "iq" ? Math.round((lo + hi) / 2) : ((lo + hi) / 2).toFixed(1);
+  r.oninput = () => { n.value = r.value; draw(); };
+  n.oninput = () => { r.value = n.value; draw(); };
+});
+
+function ticks(lo, hi, n) {
+  const step = (hi - lo) / n, out = [];
+  for (let i = 0; i <= n; i++) out.push(lo + step * i);
+  return out;
+}
+
+function draw() {
+  let s = "";
+  ticks(xl, xh, 5).forEach(v => s += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H - m.b}" stroke="#e3e8f0"/><text x="${sx(v)}" y="${H - m.b + 18}" text-anchor="middle" font-size="12" fill="#5b667a">${v.toFixed(1)}</text>`);
+  ticks(yl, yh, 5).forEach(v => s += `<line y1="${sy(v)}" y2="${sy(v)}" x1="${m.l}" x2="${W - m.r}" stroke="#e3e8f0"/><text x="${m.l - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="12" fill="#5b667a">${Math.round(v)}</text>`);
+  s += `<text x="${(W + m.l) / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="#172033">CGPA</text>`;
+  s += `<text transform="translate(14 ${(H - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="#172033">IQ</text>`;
+  const x = +$("cgpa").value, y = +$("iq").value;
+  const ok = isFinite(x) && isFinite(y) && $("cgpa").value !== "" && $("iq").value !== "";
+  if (ok) nb.forEach(i => { const p = C.points[i];
+    s += `<line x1="${sx(x)}" y1="${sy(y)}" x2="${sx(p[0])}" y2="${sy(p[1])}" stroke="#172033" stroke-opacity=".35" stroke-dasharray="4 3"/>`; });
+  C.points.forEach((p, i) => s += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="${nb.includes(i) ? 6 : 4.5}" fill="${col(p[2])}" fill-opacity="${nb.includes(i) ? 1 : .6}"/>`);
+  if (ok) s += `<circle cx="${sx(x)}" cy="${sy(y)}" r="10" fill="none" stroke="#172033" stroke-width="3"/><circle cx="${sx(x)}" cy="${sy(y)}" r="2.5" fill="#172033"/>`;
+  $("plot").innerHTML = s;
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  $("err").hidden = true;
+  try {
+    const res = await fetch("/predict", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({[C.features[0]]: $("cgpa").value, [C.features[1]]: $("iq").value})});
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    nb = d.neighbours;
+    $("verdict").textContent = d.label;
+    $("verdict").className = "verdict v" + d.cls;
+    $("votes").textContent = `${d.votes} of the ${C.k} closest students match this result.`;
+    $("fill").style.width = d.confidence + "%";
+    $("conf").textContent = `Confidence: ${d.confidence}%`;
+    $("result").hidden = false;
+    draw();
+  } catch (err) {
+    $("err").textContent = err.message || "Something went wrong. Try again.";
+    $("err").hidden = false;
+  }
+};
+draw();
+</script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KNN Classifier</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f4f8; display: flex;
+           justify-content: center; padding: 40px 16px; }
+    .card { background: #fff; padding: 28px; border-radius: 12px; width: 100%;
+            max-width: 380px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+    h1 { font-size: 22px; margin-top: 0; }
+    label { display: block; margin: 14px 0 6px; font-weight: bold; }
+    input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px;
+            box-sizing: border-box; }
+    button { margin-top: 20px; width: 100%; padding: 12px; background: #2563eb;
+             color: #fff; border: 0; border-radius: 6px; font-size: 16px; cursor: pointer; }
+    .result { margin-top: 20px; padding: 14px; background: #e8f5e9; border-radius: 6px; }
+    .error { margin-top: 20px; padding: 14px; background: #fdecea; color: #b71c1c;
+             border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>KNN Classifier</h1>
+    <form method="post" action="{{ url_for('predict') }}">
+      {% for name in features %}
+        <label for="{{ name }}">{{ name|upper }}</label>
+        <input type="number" step="any" id="{{ name }}" name="{{ name }}"
+               value="{{ submitted[name] if submitted else '' }}" required>
+      {% endfor %}
+      <button type="submit">Predict</button>
+    </form>
+
+    {% if error %}
+      <div class="error">{{ error }}</div>
+    {% endif %}
+
+    {% if prediction is defined %}
+      <div class="result">
+        <strong>Predicted class:</strong> {{ prediction }}
+        {% if confidence is not none %}
+          <br><strong>Confidence:</strong> {{ "%.1f"|format(confidence) }}%
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>
